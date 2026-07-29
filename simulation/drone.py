@@ -1,8 +1,8 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
-from . import Location
 
 if TYPE_CHECKING:
+    from .aliases import Location
     from .hub import Hub
 
 class Drone:

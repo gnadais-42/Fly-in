@@ -4,7 +4,7 @@ from .edge import Edge
 class Graph:
     def __init__(self, nodes: list[Node], edges: list[Edge]):
         self._nodes: dict[str, Node] = {}
-        self._edges = []
+        self._edges: list[Edge] = []
 
         for node in nodes:
             self.add_node(node)
@@ -16,18 +16,11 @@ class Graph:
         self._nodes[node.id] = node
 
     def add_edge(self, edge: Edge) -> None:
-        source = edge.source
-        if source.id not in self._nodes:
-            raise ValueError(f"Node {source} not present in graph")
-        if edge.target.id not in self._nodes:
-            raise ValueError(f"Node {edge.target} not present in graph")
-        source.add_edge(edge)
+        node1, node2 = edge.nodes
+        if node1.id not in self._nodes:
+            raise ValueError(f"Node {node1} not present in graph")
+        if node2.id not in self._nodes:
+            raise ValueError(f"Node {node2} not present in graph")
+        node1.add_edge(edge)
+        node2.add_edge(edge)
         self._edges.append(edge)
-
-    @property
-    def nodes(self) -> dict[str, Node]:
-        return self._nodes
-    
-    @property
-    def edges(self) -> list[Edge]:
-        return self._edges

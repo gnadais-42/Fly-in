@@ -13,15 +13,17 @@ class Node:
         self._edges: dict[Node, Edge] = {}
 
     def add_edge(self, edge: Edge) -> None:
-        self._edges[edge.target] = edge
+        if not edge.belongs(self):
+            raise ValueError(f"Node {self} does not belong to edge {edge}")
+
+        self._edges[edge.other(self)] = edge
+
+    def neighbours(self) -> list[Node]:
+        return [n for n in self._edges]
 
     @property
     def id(self) -> str:
         return self._id
-    
-    @property
-    def edges(self) -> dict[Node, Edge]:
-        return self._edges
     
     def __str__(self) -> str:
         return f"Node-{self.id}"

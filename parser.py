@@ -1,5 +1,7 @@
 from webcolors import name_to_hex
-from simulation import Simulation, Hub, Connection
+from simulation import Simulation
+from simulation.hub import Hub
+from simulation.connection import Connection
 
 class ParsingError(Exception):
     pass
@@ -17,6 +19,8 @@ class Parser:
     
     @staticmethod
     def is_color(color: str) -> bool:
+        if color == "rainbow":
+            return True
         try:
             name_to_hex(color)
             return True
@@ -29,6 +33,8 @@ class Parser:
             with open(filename) as f:
                 n_line: int = 1
                 first_line: str = f.readline()
+                while (first_line.startswith("#") or cls.is_empty(first_line)):
+                    first_line = f.readline()
                 cls.parse_first_line(first_line)
                 n_line += 1
                 for line in f:
