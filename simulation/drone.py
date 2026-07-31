@@ -22,4 +22,7 @@ class Drone:
         return self._location
 
     def move_to(self, destination: Location) -> None:
+        self._location.decrease_drone_count()
+        destination.increase_drone_count()
         self._location = destination
+

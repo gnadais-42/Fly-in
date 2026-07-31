@@ -60,6 +60,13 @@ class Hub(Node):
     def decrease_drone_count(self) -> None:
         self._drones -= 1
 
+    def info(self) -> list[str]:
+        return [f"Name: {self.name}",
+                f"Type: {self.type}",
+                f"Coordinates: {self.coordinates}",
+                f"Capacity: {self.capacity if self.capacity is not None else 'Infinite'}",
+                f"Number of drones: {self._drones}"]
+
     def __str__(self) -> str:
         return self._name
     
