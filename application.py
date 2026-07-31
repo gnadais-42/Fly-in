@@ -110,9 +110,6 @@ class SimScreen:
 
         self.frame += self.animation_speed
 
-        
-        
-
     def draw_connections(self, screen: pygame.Surface) -> None:
         for connection in self.sim.map.get_connections():
             h1, h2 = connection.nodes
