@@ -3,8 +3,10 @@ from simulation import Simulation
 from simulation.hub import Hub
 from simulation.connection import Connection
 
+
 class ParsingError(Exception):
     pass
+
 
 class Parser:
     def __init__(self):
@@ -13,11 +15,12 @@ class Parser:
         self.end: str = ""
         self.zones: dict[str, dict] = {}
         self.connections: dict[str, list[tuple[str, int]]] = {}
+        self.valid: bool = False
 
     @staticmethod
     def is_empty(line: str) -> bool:
         return line.strip() == ""
-    
+
     @staticmethod
     def is_color(color: str) -> bool:
         if color == "rainbow":
@@ -27,13 +30,13 @@ class Parser:
             return True
         except ValueError:
             return False
-    
+
     def parse_file(self, filename: str) -> int:
         try:
             with open(filename) as f:
                 n_line: int = 1
                 first_line: str = f.readline()
-                while (first_line.startswith("#") or self.is_empty(first_line)):
+                while (first_line.startswith("#") or self.is_empty(first_line)) and not first_line == "":
                     first_line = f.readline()
                 self.parse_first_line(first_line)
                 n_line += 1
@@ -50,24 +53,35 @@ class Parser:
                         self.parse_connection(line)
                     elif line.startswith("start_hub:"):
                         if self.start != "":
-                            raise ParsingError("Start hub can't be defined more than once")
+                            raise ParsingError(
+                                "Start hub can't be defined more than once")
                         self.start = self.parse_hub(line, "start_hub")
                     elif line.startswith("end_hub:"):
                         if self.end != "":
-                            raise ParsingError("End hub can't be defined more than once")
+                            raise ParsingError(
+                                "End hub can't be defined more than once")
                         self.end = self.parse_hub(line, "end_hub")
                     else:
                         raise ParsingError("Unknown beginning of line")
                     n_line += 1
+            if self.start == "":
+                raise ParsingError("No start_hub defined")
+
+            if self.end == "":
+                raise ParsingError("No end_hub defined")
         except (FileNotFoundError, PermissionError) as e:
             print(e)
             return 1
         except ParsingError as e:
+            self.valid = False
             print(f"Parsing Error on line {n_line}:", e)
             return 1
+        self.valid = True
         return 0
 
     def parse_first_line(self, line: str) -> None:
+        if ":" not in line:
+            raise ParsingError("First line must be 'nb_drones: <number>'")
         prefix, value = line.split(":", 1)
         if prefix.strip() != "nb_drones":
             raise ParsingError("First line must be of format "
@@ -77,7 +91,7 @@ class Parser:
         except ValueError:
             raise ParsingError("First line must be of format "
                                "'nb_drones: <number of drones>'")
-        
+
     def parse_hub(self, line: str, prefix: str) -> str:
         line = line.strip()
         attributes: list[str] = [s for s in line.split(" ") if s != ""]
@@ -95,7 +109,8 @@ class Parser:
         try:
             coordinates = (int(attributes[2]), int(attributes[3]))
             if attributes[1] in self.zones:
-                raise ParsingError(f"Hub '{attributes[1]}' can't be defined more than once")
+                raise ParsingError(
+                    f"Hub '{attributes[1]}' can't be defined more than once")
             self.zones[attributes[1]] = {"coordinates": coordinates}
         except ValueError:
             raise ParsingError("Coordinates must be valid integers")
@@ -103,18 +118,20 @@ class Parser:
         self.parse_hub_mods(modifiers, self.zones[attributes[1]])
         if prefix == "start_hub" or prefix == "end_hub":
             self.zones[attributes[1]]["max_drones"] = None
-        return(attributes[1])
+        return (attributes[1])
 
     @staticmethod
     def parse_hub_mods(modifiers: list[str], hub: dict) -> None:
         for mod in modifiers:
             k_v: list[str] = mod.split("=")
             if len(k_v) != 2:
-                raise ParsingError("Hub modifiers must be in format <type=mod>")
+                raise ParsingError(
+                    "Hub modifiers must be in format <type=mod>")
             if hub.get(k_v[0], None) is not None:
                 raise ParsingError(f"Multiple definition of {k_v[0]} modifier")
             if k_v[0] == "zone":
-                if k_v[1] not in ("normal", "restricted", "priority", "blocked"):
+                if k_v[1] not in ("normal", "restricted",
+                                  "priority", "blocked"):
                     raise ParsingError(f"Invalid zone '{k_v[1]}'")
                 hub["zone"] = k_v[1]
             elif k_v[0] == "color":
@@ -125,9 +142,11 @@ class Parser:
                 try:
                     n = int(k_v[1])
                     if n <= 0:
-                        raise ParsingError("max_drones must be a positive integer")
+                        raise ParsingError(
+                            "max_drones must be a positive integer")
                 except ValueError:
-                    raise ParsingError(f"'{k_v[1]}' is not a valid integer for max_drones")
+                    raise ParsingError(
+                        f"'{k_v[1]}' is not a valid integer for max_drones")
                 hub["max_drones"] = n
             else:
                 raise ParsingError(f"Invalid modifier '{k_v[0]}'")
@@ -137,7 +156,7 @@ class Parser:
             hub["color"] = "gray"
         if hub.get("max_drones", None) is None:
             hub["max_drones"] = 1
-        
+
     def parse_connection(self, line: str) -> None:
         line = line.strip()
         attributes: list[str] = [s for s in line.split(" ") if s != ""]
@@ -146,7 +165,8 @@ class Parser:
                                "<hub-hub> <[modifiers], optional>'")
         zones: list[str] = attributes[1].split("-")
         if len(zones) != 2:
-            raise ParsingError("Connection lines should be in format 'connection: "
+            raise ParsingError("Connection lines should be "
+                               "in format 'connection: "
                                "<hub-hub> <[modifiers], optional>'")
         zone1 = zones[0]
         zone2 = zones[1]
@@ -161,33 +181,68 @@ class Parser:
             self.connections[zone2] = []
         for connection in self.connections[zone1]:
             if connection[0] == zone2:
-                raise ParsingError(f"Connection '{attributes[1]}' is already established")
+                raise ParsingError(
+                    f"Connection '{attributes[1]}' is already established")
         if len(attributes) == 3:
-            if not attributes[2].startswith("[") or not attributes[2].endswith("]"):
-                raise ParsingError("Connection lines must be in format 'hub: <name> <x coordinate>"
+            if (not attributes[2].startswith("[")
+                    or not attributes[2].endswith("]")):
+                raise ParsingError("Connection lines must be in format"
+                                   "'hub: <name> <x coordinate>"
                                    " <y coordinate> <[modifiers], optional>'")
             attributes[2] = attributes[2].removeprefix("[")
             attributes[2] = attributes[2].removesuffix("]")
             mods = attributes[2].split("=")
             if len(mods) != 2:
-                raise ParsingError("Connection modifiers must be in format <type=mod>")
+                raise ParsingError(
+                    "Connection modifiers must be in format <type=mod>")
             if mods[0] != "max_link_capacity":
                 raise ParsingError(f"Invalid modification '{mods[0]}'")
             try:
                 max_link = int(mods[1])
                 if max_link <= 0:
-                    raise ParsingError("Max link capacity should be a positive integer")
+                    raise ParsingError(
+                        "Max link capacity should be a positive integer")
             except ValueError:
                 raise ParsingError(f"'{mods[1]}' is not a valid integer")
         self.connections[zone1].append((zone2, max_link))
         self.connections[zone2].append((zone1, max_link))
+
+    def get_simulation(self) -> Simulation | None:
+        if not self.valid:
+            return None
+
+        hubs: list[Hub] = []
+        dict_hubs: dict[str, Hub] = {}
+        connections: list[Connection] = []
+        for name, attributes in self.zones.items():
+            hub = Hub(name, attributes)
+            hubs.append(hub)
+            dict_hubs[name] = hub
+
+        for source_name, target_list in self.connections.items():
+            for target_name, capacity in target_list:
+                if target_name < source_name:
+                    connections.append(Connection(dict_hubs[source_name],
+                                                  dict_hubs[target_name],
+                                                  capacity))
+
+        start_hub: Hub = dict_hubs[self.start]
+        end_hub: Hub = dict_hubs[self.end]
+
+        sim = Simulation(self.nb_drones,
+                         hubs,
+                         connections,
+                         start_hub,
+                         end_hub)
+
+        return sim
 
 
 def create_simulation(filename: str) -> Simulation | None:
     parser = Parser()
     if parser.parse_file(filename) != 0:
         return None
-    
+
     hubs: list[Hub] = []
     dict_hubs: dict[str, Hub] = {}
     connections: list[Connection] = []
@@ -201,24 +256,14 @@ def create_simulation(filename: str) -> Simulation | None:
             connections.append(Connection(dict_hubs[source_name],
                                           dict_hubs[target_name],
                                           capacity))
-    
+
     start_hub: Hub = dict_hubs[parser.start]
     end_hub: Hub = dict_hubs[parser.end]
-        
+
     sim = Simulation(parser.nb_drones,
                      hubs,
                      connections,
                      start_hub,
                      end_hub)
-    
+
     return sim
-
-
-if __name__ == "__main__":
-    Parser.parse_file("test.txt")
-    print("number of drones:", Parser.nb_drones if Parser.nb_drones != 0 else "N/A")
-    print("start_hub:", Parser.start)
-    print("end_hub:", Parser.end)
-    print("zones:", Parser.zones)
-    print("connections:", Parser.connections)
-    

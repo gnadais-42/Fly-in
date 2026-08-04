@@ -154,10 +154,10 @@ def display_simulation(sim: Simulation) -> None:
     pygame.init()
     info = pygame.display.Info()
     screen_w, screen_h = (info.current_w, info.current_h)
-    screen = pygame.display.set_mode((screen_w, screen_h))
+    screen = pygame.display.set_mode((screen_w - 30, screen_h - 30))
     clock = pygame.time.Clock()
 
-    visualizer = Visualizer(sim, screen, screen_w, screen_h)
+    visualizer = Visualizer(sim, screen, screen_w - 30, screen_h - 30)
 
     running = True
     dragging = False
@@ -189,12 +189,12 @@ def display_simulation(sim: Simulation) -> None:
                     if turn < sim.duration:
                         visualizer.prepare_animation()
                         turn += 1
-                        sim.run_turn(turn)
+                        sim.advance_turn()
                 if event.key == pygame.K_LEFT and not self_running:
                     if turn > 0:
                         visualizer.prepare_animation()
                         turn -= 1
-                        sim.run_turn(turn)
+                        sim.recede_turn()
                 if event.key == pygame.K_SPACE:
                     self_running = False if self_running else True
                 if event.key == pygame.K_c:
@@ -222,7 +222,7 @@ def display_simulation(sim: Simulation) -> None:
         if self_running and visualizer.animation_progress >= 1.0:
             visualizer.prepare_animation()
             turn += 1
-            sim.run_turn(turn)
+            sim.advance_turn()
 
         x, y = pygame.mouse.get_pos()
         for hub in sim.map.get_hubs():

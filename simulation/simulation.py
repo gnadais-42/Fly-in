@@ -5,8 +5,10 @@ from .map import Map
 from .aliases import Location
 from .pathfinder import PathFinder
 
+
 class Simulation:
-    def __init__(self, n_drones: int, hubs: list[Hub], connections: list[Connection], start: Hub, end: Hub):
+    def __init__(self, n_drones: int, hubs: list[Hub],
+                 connections: list[Connection], start: Hub, end: Hub):
         self.n_drones = n_drones
         self.drones: list[Drone] = []
         self.map: Map = Map(hubs, connections, start, end)
@@ -14,6 +16,7 @@ class Simulation:
         self.duration: int = 0
         self.pathfinder: PathFinder = PathFinder(self.map)
         self.current_turn: int = 0
+        self.prepared: bool = False
         for i in range(n_drones):
             drone = Drone(start, f"D{i + 1}")
             self.drones.append(drone)
@@ -27,6 +30,7 @@ class Simulation:
             if len(path) - 1 > self.duration:
                 self.duration = len(path) - 1
         self.map.start._drones = self.n_drones
+        self.prepared = True
 
     def advance_turn(self) -> None:
         if self.current_turn >= self.duration:
@@ -36,7 +40,8 @@ class Simulation:
 
         for drone in self.drones:
             moves = self.moves[drone]
-            if self.current_turn < len(moves) and moves[self.current_turn] is not moves[self.current_turn - 1]:
+            if (self.current_turn < len(moves) and moves[self.current_turn]
+                    is not moves[self.current_turn - 1]):
                 drone.move_to(moves[self.current_turn])
 
     def recede_turn(self) -> None:
@@ -47,7 +52,8 @@ class Simulation:
 
         for drone in self.drones:
             moves = self.moves[drone]
-            if moves[self.current_turn] is not moves[self.current_turn + 1]:
+            if (self.current_turn < len(moves) - 1 and moves[self.current_turn]
+                    is not moves[self.current_turn + 1]):
                 drone.move_to(moves[self.current_turn])
 
     def get_output(self) -> str:

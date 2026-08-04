@@ -1,5 +1,6 @@
 from simulation.map import Map
 
+
 class Camera:
     def __init__(self, screen_w: int, screen_h: int):
         self.x: int = 0
@@ -9,19 +10,21 @@ class Camera:
         self.screen_h = screen_h
 
     def world_to_screen(self, x: int, y: int) -> tuple[int, int]:
-        return ((x - self.x) * self.scale + self.screen_w/2, (y - self.y) * self.scale + self.screen_h/2)
+        return ((x - self.x) * self.scale + self.screen_w/2,
+                (y - self.y) * self.scale + self.screen_h/2)
 
     def screen_to_world(self, x: int, y: int) -> tuple[int, int]:
-        return (((x - self.screen_w/2) / self.scale) + self.x, ((y - self.screen_h/2)/ self.scale) + self.y)
+        return (((x - self.screen_w/2) / self.scale) + self.x,
+                ((y - self.screen_h/2) / self.scale) + self.y)
 
     def pan(self, x: int, y: int) -> None:
         self.x -= x / self.scale
         self.y -= y / self.scale
 
     def zoom(self, y: int) -> None:
-        if self.scale * (1.1 ** y) > 500:
+        if self.scale * (1.1 ** y) > 500 and y > 0:
             return
-        if self.scale * (1.1 ** y) < 5:
+        if self.scale * (1.1 ** y) < 5 and y < 0:
             return
         self.scale *= 1.1 ** y
 

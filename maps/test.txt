@@ -1,7 +1,7 @@
 nb_drones: 5
 
-start_hub: hub 0 0 [color=green]
-end_hub: goal 10 10 [color=yellow]
+start_hub: hub 0 0 [color=green max_drones=2]
+end_hub: goal 10 10 [color=yellow max_drones=3]
 hub: r1 4 4 [zone=restricted]
 hub: r2 5 5 [zone=restricted]
 hub: whatever 8 8
