@@ -1,10 +1,16 @@
 from .node import Node
 from .edge import Edge
+from collections.abc import Sequence
+from typing import Generic, TypeVar, Any
 
-class Graph:
-    def __init__(self, nodes: list[Node], edges: list[Edge]):
-        self._nodes: dict[str, Node] = {}
-        self._edges: list[Edge] = []
+N = TypeVar("N", bound=Node[Any, Any])
+E = TypeVar("E", bound=Edge[Any])
+
+
+class Graph(Generic[N, E]):
+    def __init__(self, nodes: Sequence[N], edges: Sequence[E]):
+        self._nodes: dict[str, N] = {}
+        self._edges: list[E] = []
 
         for node in nodes:
             self.add_node(node)
@@ -12,10 +18,10 @@ class Graph:
         for edge in edges:
             self.add_edge(edge)
 
-    def add_node(self, node: Node) -> None:
+    def add_node(self, node: N) -> None:
         self._nodes[node.id] = node
 
-    def add_edge(self, edge: Edge) -> None:
+    def add_edge(self, edge: E) -> None:
         node1, node2 = edge.nodes
         if node1.id not in self._nodes:
             raise ValueError(f"Node {node1} not present in graph")

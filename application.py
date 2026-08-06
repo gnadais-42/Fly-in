@@ -5,6 +5,7 @@ from simulation.hub import Hub
 from camera import Camera
 from pathlib import Path
 from parser import Parser
+import math
 
 
 class Button:
@@ -31,9 +32,12 @@ class Button:
                 and event.button == 1
                 and self.rect.collidepoint(event.pos))
 
+    def hovered(self, x: int, y: int) -> bool:
+        return self.rect.collidepoint((x, y))
+
 
 class Application:
-    def __init__(self):
+    def __init__(self) -> None:
         pygame.init()
         info = pygame.display.Info()
         self.screen_w = info.current_w
@@ -41,12 +45,12 @@ class Application:
         self.screen = pygame.display.set_mode(
             (self.screen_w, self.screen_h), pygame.FULLSCREEN)
         self.clock = pygame.time.Clock()
-        self.state = MenuScreen(self)
+        self.state: MenuScreen | SimScreen | MapSelector = MenuScreen(self)
 
         self.simulations: dict[Path, Simulation] = {}
         self._load_maps()
 
-    def _load_maps(self):
+    def _load_maps(self) -> None:
         root = Path("maps")
 
         for path in root.rglob("*.txt"):
@@ -56,7 +60,7 @@ class Application:
             if sim is not None:
                 self.simulations[path] = sim
 
-    def run(self):
+    def run(self) -> None:
         while True:
             dt = self.clock.tick(60) / 1000
             if self.state.handle_events() != 0:
@@ -65,17 +69,17 @@ class Application:
             self.state.draw(self.screen)
             pygame.display.update()
 
-    def go_to_menu(self):
+    def go_to_menu(self) -> None:
         self.state = MenuScreen(self)
 
-    def go_to_simulation(self, sim: Simulation):
+    def go_to_simulation(self, sim: Simulation) -> None:
         if not sim.prepared:
             sim.prepare_simulation()
         else:
             sim.reset()
         self.state = SimScreen(sim, self.screen_w, self.screen_h, self)
 
-    def go_to_maps(self):
+    def go_to_maps(self) -> None:
         self.state = MapSelector(self)
 
 
@@ -116,12 +120,12 @@ class MenuScreen:
 
         return 0
 
-    def update(self, dt: float):
+    def update(self, dt: float) -> None:
         pass
 
-    def draw(self, screen: pygame.Surface):
+    def draw(self, screen: pygame.Surface) -> None:
 
-        screen.fill((235, 230, 215))
+        screen.fill("beige")
 
         title = self.title_font.render("Fly-in", True, "black")
         screen.blit(title, (40, 30))
@@ -138,7 +142,7 @@ class MenuScreen:
 
 
 class MapSelector:
-    def __init__(self, app: Application):
+    def __init__(self, app: Application) -> None:
         self.app = app
         self.path = Path("maps")
         scroller_rect = pygame.Rect(app.screen_w * 2 / 3,
@@ -153,7 +157,17 @@ class MapSelector:
                                 button_font.get_height() + 20)
         self.menu_button = Button(menu_rect, "Main Menu", button_font)
 
-    def handle_events(self):
+        self.preview_rect = pygame.Rect(20,
+                                        app.screen_h / 5,
+                                        app.screen_w * 2 / 3 - 40,
+                                        app.screen_h * 3 / 5)
+        self.hub_radius = 30
+
+        self.camera = Camera(self.preview_rect.width, self.preview_rect.height,
+                             self.preview_rect.x, self.preview_rect.y,
+                             self.hub_radius)
+
+    def handle_events(self) -> int:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return 1
@@ -171,6 +185,7 @@ class MapSelector:
 
             if clicked.is_dir():
                 self.scroller.path = clicked
+                self.scroller.scrolled = 0
                 self.scroller.reload()
 
             elif self.app.simulations.get(clicked, None) is not None:
@@ -180,13 +195,81 @@ class MapSelector:
 
         return 0
 
-    def update(self, dt: float):
+    def update(self, dt: float) -> None:
         pass
 
-    def draw(self, screen: pygame.Surface):
+    def draw(self, screen: pygame.Surface) -> None:
         screen.fill("beige")
         self.scroller.draw(screen)
         self.menu_button.draw(screen)
+        pygame.draw.rect(screen, (208, 191, 158), self.preview_rect,
+                         border_radius=12)
+        pygame.draw.rect(screen, "black", self.preview_rect, 3,
+                         border_radius=12)
+        x, y = pygame.mouse.get_pos()
+        for button in self.scroller.buttons:
+            if button.hovered(x, y):
+                path = self.scroller.buttons[button]
+                sim = self.app.simulations.get(path, None)
+                self.draw_preview(screen, sim)
+                break
+
+    def draw_preview(self, screen: pygame.Surface,
+                     sim: Simulation | None) -> None:
+        if sim is None:
+            return
+        self.camera.fit_to_map(sim.map)
+        self.draw_connections(screen, sim)
+        self.draw_hubs(screen, sim)
+
+    def draw_connections(self, screen: pygame.Surface,
+                         sim: Simulation) -> None:
+        for connection in sim.map.get_connections():
+            h1, h2 = connection.nodes
+
+            x1, y1 = self.camera.world_to_screen(*h1.coordinates)
+            x2, y2 = self.camera.world_to_screen(*h2.coordinates)
+
+            pygame.draw.line(screen, "black", (x1, y1), (x2, y2), 5)
+
+    def draw_hubs(self, screen: pygame.Surface, sim: Simulation) -> None:
+        for hub in sim.map.get_hubs():
+            hub_surf = pygame.Surface(
+                (self.hub_radius * 2, self.hub_radius * 2), pygame.SRCALPHA)
+            if hub.color == "rainbow":
+                self.draw_rainbow_circle(hub_surf)
+            else:
+                pygame.draw.circle(hub_surf, hub.color,
+                                   (self.hub_radius, self.hub_radius),
+                                   float(self.hub_radius))
+            hub_x, hub_y = self.camera.world_to_screen(
+                hub.coordinates[0], hub.coordinates[1])
+            hub_rect = hub_surf.get_rect(center=(hub_x, hub_y))
+            screen.blit(hub_surf, hub_rect)
+
+    def draw_rainbow_circle(self, surface: pygame.Surface) -> None:
+        colors = [
+            "red",
+            "orange",
+            "yellow",
+            "green",
+            "blue",
+            "indigo",
+            "violet",
+        ]
+
+        for i, color in enumerate(colors):
+            start = i * (2 * math.pi / len(colors))
+            end = (i + 1) * (2 * math.pi / len(colors))
+
+            pygame.draw.arc(
+                surface,
+                color,
+                (0, 0, self.hub_radius * 2, self.hub_radius * 2),
+                start,
+                end,
+                self.hub_radius
+            )
 
 
 class ListBox:
@@ -211,7 +294,7 @@ class ListBox:
         self.back_button = Button(back_rect, "Back", self.font)
         self.reload()
 
-    def reload(self):
+    def reload(self) -> None:
         self.entries = (
             sorted(
                 [p for p in self.path.iterdir() if p.is_dir()],
@@ -227,7 +310,7 @@ class ListBox:
         self.max_scrolls = max(0, len(self.entries) - self.max_buttons)
         self.buttons.clear()
 
-    def draw(self, screen: pygame.Surface):
+    def draw(self, screen: pygame.Surface) -> None:
         x = self.rect.x + self.padding
         y = self.rect.y + self.padding
 
@@ -272,7 +355,7 @@ class ListBox:
             self.scrolled += 1
         self.buttons.clear()
 
-    def click(self, event) -> Path | None:
+    def click(self, event: pygame.event.Event) -> Path | None:
         if self.path != self.root and self.back_button.clicked(event):
             return self.path.parent
 
@@ -290,7 +373,8 @@ class SimScreen:
         self.idle_frames = [self.drone_spritesheet.subsurface(
             i * 48, 0, 48, 48) for i in range(4)]
         self.sim = sim
-        self.camera = Camera(screen_w, screen_h)
+        self.radius = 40
+        self.camera = Camera(screen_w, screen_h, padding=self.radius)
         self.camera.fit_to_map(sim.map)
         self.font = pygame.font.SysFont(None, 40)
         self.animation_progress: float = 1.0
@@ -300,7 +384,6 @@ class SimScreen:
             d: d.location.coordinates for d in self.sim.drones}
         self.self_running: bool = False
         self.dragging: bool = False
-        self.radius = 40
         self.app = app
         button_h = ((self.camera.screen_h * 3 / 5 - 20) / 5) - 20
 
@@ -352,7 +435,26 @@ class SimScreen:
             self.font
         )
 
+        self.controls_rect = pygame.Rect(
+            self.camera.screen_w * 7 / 16,
+            self.camera.screen_h / 5,
+            self.camera.screen_w / 2,
+            self.camera.screen_h * 3 / 5
+        )
+
+        self.controls: dict[str, str] = {
+            "Arrow keys": "Advance and recede turns",
+            "Space key": "Start/Pause simulation",
+            "Hover over hub": "Show hub info",
+            "Esc key": "open/close pause menu",
+            "R key": "Reset simulation",
+            "C key": "Center simulation",
+            "Click and drag": "Pan the camera",
+            "Mouse wheel": "Zoom in/out"
+        }
+
         self.menu_open: bool = False
+        self.controls_displayed: bool = False
 
     def handle_events(self) -> int:
         events = pygame.event.get()
@@ -364,6 +466,8 @@ class SimScreen:
             if self.menu_open:
                 if self.menu_button.clicked(event):
                     self.menu_open = False
+                    self.change_control_panel()
+                    self.controls_displayed = False
                 if self.back_maps_button.clicked(event):
                     self.app.go_to_maps()
                 if self.back_menu_button.clicked(event):
@@ -372,10 +476,16 @@ class SimScreen:
                     return 1
                 if self.output_button.clicked(event):
                     print(self.sim.get_output())
+                if self.controls_button.clicked(event):
+                    self.controls_displayed = (False if self.controls_displayed
+                                               else True)
+                    self.change_control_panel()
                 if event.type == pygame.KEYDOWN and (event.key ==
                                                      pygame.K_ESCAPE):
                     self.menu_open = False
                     self.dragging = False
+                    self.controls_displayed = False
+                    self.change_control_panel()
                 continue
 
             if self.menu_button.clicked(event):
@@ -421,14 +531,15 @@ class SimScreen:
 
         if self.menu_open:
             self.draw_menu(screen)
-
+        else:
+            x, y = pygame.mouse.get_pos()
+            for hub in self.sim.map.get_hubs():
+                if self.is_touching(x, y, hub):
+                    self.draw_hub_info(hub, screen)
+                    break
         self.menu_button.draw(screen)
 
-        x, y = pygame.mouse.get_pos()
-        for hub in self.sim.map.get_hubs():
-            if self.is_touching(x, y, hub):
-                self.draw_hub_info(hub, screen)
-                break
+        self.draw_turn_info(screen)
 
     def update(self, dt: float) -> None:
         if self.menu_open:
@@ -455,12 +566,16 @@ class SimScreen:
 
             pygame.draw.line(screen, "black", (x1, y1), (x2, y2), 5)
 
-    def draw_hubs(self, screen: pygame.Surface):
+    def draw_hubs(self, screen: pygame.Surface) -> None:
         for hub in self.sim.map.get_hubs():
             hub_surf = pygame.Surface(
                 (self.radius * 2, self.radius * 2), pygame.SRCALPHA)
-            pygame.draw.circle(hub_surf, hub.color,
-                               (self.radius, self.radius), float(self.radius))
+            if hub.color == "rainbow":
+                self.draw_rainbow_circle(hub_surf)
+            else:
+                pygame.draw.circle(hub_surf, hub.color,
+                                   (self.radius, self.radius),
+                                   float(self.radius))
             hub_x, hub_y = self.camera.world_to_screen(
                 hub.coordinates[0], hub.coordinates[1])
             hub_rect = hub_surf.get_rect(center=(hub_x, hub_y))
@@ -480,7 +595,31 @@ class SimScreen:
             text_rect = text_surf.get_rect(center=(hub_x, hub_y))
             screen.blit(text_surf, text_rect)
 
-    def draw_drones(self, screen: pygame.Surface):
+    def draw_rainbow_circle(self, surface: pygame.Surface) -> None:
+        colors = [
+            "red",
+            "orange",
+            "yellow",
+            "green",
+            "blue",
+            "indigo",
+            "violet",
+        ]
+
+        for i, color in enumerate(colors):
+            start = i * (2 * math.pi / len(colors))
+            end = (i + 1) * (2 * math.pi / len(colors))
+
+            pygame.draw.arc(
+                surface,
+                color,
+                (0, 0, self.radius * 2, self.radius * 2),
+                start,
+                end,
+                self.radius
+            )
+
+    def draw_drones(self, screen: pygame.Surface) -> None:
         sprite: int = int(self.frame) % len(self.idle_frames)
         for drone in self.sim.drones:
             x, y = self.get_coordinates(drone)
@@ -502,7 +641,7 @@ class SimScreen:
 
         return (x, y)
 
-    def is_touching(self, x: int, y: int, hub: Hub):
+    def is_touching(self, x: int, y: int, hub: Hub) -> bool:
         x_hub, y_hub = hub.coordinates
         x_hub_screen, y_hub_screen = self.camera.world_to_screen(x_hub, y_hub)
 
@@ -511,7 +650,7 @@ class SimScreen:
 
         return x_squared + y_squared <= self.radius ** 2
 
-    def draw_hub_info(self, hub: Hub, screen: pygame.Surface):
+    def draw_hub_info(self, hub: Hub, screen: pygame.Surface) -> None:
         text_surfaces = [self.font.render(
             line, True, "white") for line in hub.info()]
         text_height = self.font.get_height()
@@ -548,3 +687,60 @@ class SimScreen:
         self.controls_button.draw(screen)
         self.output_button.draw(screen)
         self.exit_button.draw(screen)
+
+        if self.controls_displayed:
+            pygame.draw.rect(screen, "black", self.controls_rect, 5,
+                             border_radius=12)
+            for i, control in enumerate(self.controls.items()):
+                key, description = control
+                height = self.controls_rect.height // len(self.controls)
+                rest = self.controls_rect.height % len(self.controls)
+                y = int(self.controls_rect.y + rest/2 + height/2 + height * i)
+
+                left_text = self.font.render(key, True, "white")
+                dash_text = self.font.render(" - ", True, "white")
+                right_text = self.font.render(description, True, "white")
+
+                left_rect = left_text.get_rect()
+                right_rect = right_text.get_rect()
+                dash_rect = dash_text.get_rect()
+                dash_rect.centerx = self.controls_rect.centerx
+                dash_rect.centery = y
+
+                left_rect.midright = (dash_rect.left, y)
+                right_rect.midleft = (dash_rect.right, y)
+
+                screen.blit(left_text, left_rect)
+                screen.blit(dash_text, dash_rect)
+                screen.blit(right_text, right_rect)
+
+    def change_control_panel(self) -> None:
+        if self.controls_displayed:
+            self.panel.x = self.camera.screen_w / 8
+        else:
+            self.panel.x = self.camera.screen_w * 3 / 8
+
+        new_x = self.panel.x + 20
+        self.exit_button.rect.x = new_x
+        self.output_button.rect.x = new_x
+        self.controls_button.rect.x = new_x
+        self.back_maps_button.rect.x = new_x
+        self.back_menu_button.rect.x = new_x
+
+    def draw_turn_info(self, screen: pygame.Surface) -> None:
+        text = f"Turn {self.sim.current_turn}/{self.sim.duration}"
+
+        text_surf = self.font.render(text, True, "white")
+
+        padding = 10
+        width = text_surf.get_width() + padding * 2
+        height = text_surf.get_height() + padding * 2
+
+        x = 5
+        y = self.camera.screen_h - height - 5
+
+        background = pygame.Surface((width, height), pygame.SRCALPHA)
+        background.fill((30, 30, 30, 180))
+
+        screen.blit(background, (x, y))
+        screen.blit(text_surf, (x + padding, y + padding))

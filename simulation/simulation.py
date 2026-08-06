@@ -58,8 +58,7 @@ class Simulation:
 
     def get_output(self) -> str:
         output: list[str] = []
-
-        for turn in range(1, self.duration):
+        for turn in range(1, self.duration + 1):
             turn_output: list[str] = []
 
             for drone in self.drones:

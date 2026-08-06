@@ -1,7 +1,9 @@
-from webcolors import name_to_hex
+import pygame
 from simulation import Simulation
 from simulation.hub import Hub
 from simulation.connection import Connection
+from pathlib import Path
+from typing import Any
 
 
 class ParsingError(Exception):
@@ -9,11 +11,11 @@ class ParsingError(Exception):
 
 
 class Parser:
-    def __init__(self):
+    def __init__(self) -> None:
         self.nb_drones: int = 0
         self.start: str = ""
         self.end: str = ""
-        self.zones: dict[str, dict] = {}
+        self.zones: dict[str, dict[str, Any]] = {}
         self.connections: dict[str, list[tuple[str, int]]] = {}
         self.valid: bool = False
 
@@ -26,17 +28,18 @@ class Parser:
         if color == "rainbow":
             return True
         try:
-            name_to_hex(color)
+            pygame.Color(color)
             return True
         except ValueError:
             return False
 
-    def parse_file(self, filename: str) -> int:
+    def parse_file(self, filename: str | Path) -> int:
         try:
             with open(filename) as f:
                 n_line: int = 1
                 first_line: str = f.readline()
-                while (first_line.startswith("#") or self.is_empty(first_line)) and not first_line == "":
+                while (first_line.startswith("#") or self.is_empty(
+                        first_line)) and not first_line == "":
                     first_line = f.readline()
                 self.parse_first_line(first_line)
                 n_line += 1
@@ -96,13 +99,16 @@ class Parser:
         line = line.strip()
         attributes: list[str] = [s for s in line.split(" ") if s != ""]
         if len(attributes) < 4:
-            raise ParsingError(f"{prefix} lines must be in format '{prefix}: <name> <x coordinate>"
+            raise ParsingError(f"{prefix} lines must be in format '{prefix}: "
+                               "<name> <x coordinate>"
                                " <y coordinate> <[modifiers], optional>'")
         if "-" in attributes[1]:
             raise ParsingError("Hub names can't have the character '-'")
         if len(attributes) > 4:
-            if not attributes[4].startswith("[") or not attributes[-1].endswith("]"):
-                raise ParsingError(f"Hub lines must be in format '{prefix}: <name> <x coordinate>"
+            if not attributes[4].startswith(
+                    "[") or not attributes[-1].endswith("]"):
+                raise ParsingError(f"Hub lines must be in format '{prefix}: "
+                                   "<name> <x coordinate>"
                                    " <y coordinate> <[modifiers], optional>'")
             attributes[4] = attributes[4].removeprefix("[")
             attributes[-1] = attributes[-1].removesuffix("]")
@@ -121,7 +127,7 @@ class Parser:
         return (attributes[1])
 
     @staticmethod
-    def parse_hub_mods(modifiers: list[str], hub: dict) -> None:
+    def parse_hub_mods(modifiers: list[str], hub: dict[str, Any]) -> None:
         for mod in modifiers:
             k_v: list[str] = mod.split("=")
             if len(k_v) != 2:
@@ -161,8 +167,9 @@ class Parser:
         line = line.strip()
         attributes: list[str] = [s for s in line.split(" ") if s != ""]
         if len(attributes) < 2 or len(attributes) > 3:
-            raise ParsingError("Connection lines should be in format 'connection: "
-                               "<hub-hub> <[modifiers], optional>'")
+            raise ParsingError(
+                "Connection lines should be in format 'connection: "
+                "<hub-hub> <[modifiers], optional>'")
         zones: list[str] = attributes[1].split("-")
         if len(zones) != 2:
             raise ParsingError("Connection lines should be "
