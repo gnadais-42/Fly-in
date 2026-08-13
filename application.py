@@ -149,7 +149,7 @@ class MapSelector:
                                     app.screen_h / 5,
                                     app.screen_w / 3 - 15,
                                     app.screen_h * 3 / 5)
-        self.scroller = ListBox(Path("maps"), scroller_rect)
+        self.scroller = ListBox(Path("maps"), scroller_rect, self.app)
         button_font = pygame.font.SysFont(None, 40)
         menu_rect = pygame.Rect(app.screen_w * 2 / 3,
                                 app.screen_h * 4 / 5 + 10,
@@ -273,7 +273,9 @@ class MapSelector:
 
 
 class ListBox:
-    def __init__(self, path: Path, rect: pygame.Rect) -> None:
+    def __init__(self, path: Path, rect: pygame.Rect,
+                 app: Application) -> None:
+        self.app = app
         self.entries: list[Path] = []
         self.buttons: dict[Button, Path] = {}
         self.path = path
@@ -302,7 +304,8 @@ class ListBox:
             )
             +
             sorted(
-                [p for p in self.path.iterdir() if p.suffix == ".txt"],
+                [p for p in self.path.iterdir() if p.suffix == ".txt"
+                 and self.app.simulations.get(p, None) is not None],
                 key=lambda p: p.name
             )
         )
@@ -387,7 +390,7 @@ class SimScreen:
         self.app = app
         button_h = ((self.camera.screen_h * 3 / 5 - 20) / 5) - 20
 
-        self.panel = pygame.Rect(
+        self.panel: pygame.Rect = pygame.Rect(
             self.camera.screen_w * 3 / 8,
             self.camera.screen_h / 5,
             self.camera.screen_w / 4,
@@ -716,9 +719,9 @@ class SimScreen:
 
     def change_control_panel(self) -> None:
         if self.controls_displayed:
-            self.panel.x = self.camera.screen_w / 8
+            self.panel.x = int(self.camera.screen_w / 8)
         else:
-            self.panel.x = self.camera.screen_w * 3 / 8
+            self.panel.x = int(self.camera.screen_w * 3 / 8)
 
         new_x = self.panel.x + 20
         self.exit_button.rect.x = new_x
