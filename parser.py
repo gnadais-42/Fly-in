@@ -94,6 +94,8 @@ class Parser:
         except ValueError:
             raise ParsingError("First line must be of format "
                                "'nb_drones: <number of drones>'")
+        if self.nb_drones < 1:
+            raise ParsingError("Number of drones must be a positive integer")
 
     def parse_hub(self, line: str, prefix: str) -> str:
         line = line.strip()

@@ -1,0 +1,23 @@
+nb_drones: 5
+
+start_hub: hub 0 0 [color=green max_drones=2]
+end_hub: goal 10 10 [color=yellow max_drones=3]
+hub: r1 4 4 [zone=restricted]
+hub: r2 5 5 [zone=restricted]
+hub: whatever 8 8
+hub: prio 2 2 [zone=priority]
+hub: n1 3 3
+hub: n2 6 6
+hub: n3 6 7
+hub: n4 7 7
+
+connection: hub-prio [max_link_capacity=2]
+connection: prio-n1
+connection: n1-n2
+connection: n2-n3
+connection: n3-n4
+connection: n4-goal
+connection: hub-r1
+connection: r1-r2
+connection: r2-whatever
+connection: whatever-goal
