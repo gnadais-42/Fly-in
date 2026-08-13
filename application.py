@@ -40,11 +40,14 @@ class Button:
 class Application:
     def __init__(self) -> None:
         pygame.init()
-        info = pygame.display.Info()
-        self.screen_w = info.current_w
-        self.screen_h = info.current_h
-        self.screen = pygame.display.set_mode(
-            (self.screen_w, self.screen_h), pygame.FULLSCREEN)
+        self.window = pygame.Window(
+            "Fly-in",
+            size=(1920, 1080),
+            fullscreen_desktop=True
+        )
+
+        self.screen = self.window.get_surface()
+        self.screen_w, self.screen_h = self.screen.get_size()
         self.clock = pygame.time.Clock()
         self.state: MenuScreen | SimScreen | MapSelector = MenuScreen(self)
 
@@ -68,7 +71,7 @@ class Application:
                 break
             self.state.update(dt)
             self.state.draw(self.screen)
-            pygame.display.update()
+            self.window.flip()
 
     def go_to_menu(self) -> None:
         self.state = MenuScreen(self)
