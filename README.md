@@ -264,6 +264,6 @@ ChatGPT (OpenAI) was used throughout development as an assistant for:
 * refining animation techniques;
 * writing this README lol
 
-All design decisions, implementation, testing, and final code were written and validated by the project authors.
+All design decisions, implementation, testing, and final code were written and validated by the project author.
 
 ---

@@ -28,14 +28,6 @@ class Connection(Edge[Hub]):
     def __str__(self) -> str:
         return f"{self.n1}-{self.n2}"
 
-    """ def other(self, hub: Hub) -> Hub:
-        if hub == self.n1:
-            return self.hub2
-        elif hub == self.n2:
-            return self.hub1
-        else:
-            raise ValueError(f"Node {hub} not in connection {self}") """
-
     def increase_drone_count(self) -> None:
         self._drones += 1
 
@@ -44,3 +36,8 @@ class Connection(Edge[Hub]):
 
     def __repr__(self) -> str:
         return self._name
+
+    def info(self) -> list[str]:
+        return [f"Name: {self._name}",
+                f"Capacity: {self.capacity}",
+                f"Number of drones: {self._drones}"]

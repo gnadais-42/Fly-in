@@ -2,6 +2,7 @@ import pygame
 from simulation import Simulation
 from simulation.drone import Drone
 from simulation.hub import Hub
+from simulation.connection import Connection
 from camera import Camera
 from pathlib import Path
 from parser import Parser
@@ -535,11 +536,19 @@ class SimScreen:
         if self.menu_open:
             self.draw_menu(screen)
         else:
+            hub_drawn: bool = False
             x, y = pygame.mouse.get_pos()
             for hub in self.sim.map.get_hubs():
                 if self.is_touching(x, y, hub):
                     self.draw_hub_info(hub, screen)
+                    hub_drawn = True
                     break
+
+            if not hub_drawn:
+                for connection in self.sim.map.get_connections():
+                    if self.is_touching_connection(x, y, connection):
+                        self.draw_connection_info(connection, screen)
+                        break
         self.menu_button.draw(screen)
 
         self.draw_turn_info(screen)
@@ -747,3 +756,72 @@ class SimScreen:
 
         screen.blit(background, (x, y))
         screen.blit(text_surf, (x + padding, y + padding))
+
+    def is_touching_connection(
+            self, x: int, y: int, connection: Connection
+    ) -> bool:
+
+        h1, h2 = connection.nodes
+
+        x1, y1 = self.camera.world_to_screen(*h1.coordinates)
+        x2, y2 = self.camera.world_to_screen(*h2.coordinates)
+
+        dx = x2 - x1
+        dy = y2 - y1
+
+        if dx == 0 and dy == 0:
+            return False
+
+        t = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)
+
+        t = max(0.0, min(1.0, t))
+
+        closest_x = x1 + t * dx
+        closest_y = y1 + t * dy
+
+        distance_squared = (
+            (x - closest_x) ** 2
+            + (y - closest_y) ** 2
+        )
+
+        return distance_squared <= 10 ** 2
+
+    def draw_connection_info(
+            self,
+            connection: Connection,
+            screen: pygame.Surface
+    ) -> None:
+
+        text_surfaces = [
+            self.font.render(line, True, "white")
+            for line in connection.info()
+        ]
+
+        text_height = self.font.get_height()
+        padding = 10
+
+        width = max(
+            surf.get_width() for surf in text_surfaces
+        ) + 2 * padding
+
+        height = (
+            text_height * len(text_surfaces)
+            + 2 * padding
+        )
+
+        x = self.camera.screen_w - width - 5
+        y = self.camera.screen_h - height - 5
+
+        background = pygame.Surface(
+            (width, height),
+            pygame.SRCALPHA
+        )
+        background.fill((30, 30, 30, 180))
+
+        screen.blit(background, (x, y))
+
+        for i, surf in enumerate(text_surfaces):
+            screen.blit(
+                surf,
+                (x + padding, y + padding + i * text_height)
+            )

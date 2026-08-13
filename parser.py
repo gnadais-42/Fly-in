@@ -77,7 +77,7 @@ class Parser:
             return 1
         except ParsingError as e:
             self.valid = False
-            print(f"Parsing Error on line {n_line}:", e)
+            print(f"Parsing Error on file {filename} on line {n_line}:", e)
             return 1
         self.valid = True
         return 0

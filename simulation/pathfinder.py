@@ -76,6 +76,10 @@ class PathFinder:
         if isinstance(location, Hub):
             turn: int = state.turn + 1
 
+            result.append(State(state,
+                                turn,
+                                location,
+                                state.priority_count))
             for hub in location.neighbours():
                 to_go: Location = hub
                 prio_count: int = state.priority_count
@@ -90,10 +94,6 @@ class PathFinder:
                                     turn,
                                     to_go,
                                     prio_count))
-            result.append(State(state,
-                                turn,
-                                location,
-                                state.priority_count))
         return result
 
     @staticmethod
@@ -135,8 +135,7 @@ class PathFinder:
                         visited_locations[(state.location, state.turn)] = state
                 else:
                     visited_locations[(state.location, state.turn)] = state
-                if self._reservation_table.is_available(
-                        state.location, state.turn):
+                if self.is_available(state, state.turn):
                     queue.append(state)
 
         if len(possible_final_states) == 0:
@@ -146,6 +145,32 @@ class PathFinder:
         final_path: list[Location] = self._reconstruct_path(final_state)
         return final_path
 
+    def is_available(self, state: State, turn: int) -> bool:
+        location = state.location
+
+        if not self._reservation_table.is_available(location, turn):
+            return False
+
+        if state.previous is None:
+            return True
+
+        previous = state.previous.location
+
+        if isinstance(previous, Hub) and isinstance(location, Hub):
+            if previous is location:
+                return True
+
+            connection = location.get_connection(previous)
+
+            return self._reservation_table.is_available(connection, turn)
+
+        return True
+
     def reserve_path(self, path: list[Location]) -> None:
         for turn, location in enumerate(path):
             self._reservation_table.reserve(location, turn)
+            if (turn > 0 and isinstance(location, Hub)
+               and isinstance(path[turn - 1], Hub)
+               and path[turn - 1] is not location):
+                connection = location.get_connection(path[turn - 1])
+                self._reservation_table.reserve(connection, turn)
