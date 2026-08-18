@@ -169,8 +169,9 @@ class PathFinder:
     def reserve_path(self, path: list[Location]) -> None:
         for turn, location in enumerate(path):
             self._reservation_table.reserve(location, turn)
+            previous = path[turn - 1]
             if (turn > 0 and isinstance(location, Hub)
-               and isinstance(path[turn - 1], Hub)
+               and isinstance(previous, Hub)
                and path[turn - 1] is not location):
-                connection = location.get_connection(path[turn - 1])
+                connection = location.get_connection(previous)
                 self._reservation_table.reserve(connection, turn)
