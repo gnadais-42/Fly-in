@@ -24,7 +24,7 @@ clean:
 		find . -type d -name ".mypy_cache" -exec rm -rf {} +
 		find . -type f -name "*.pyc" -delete
 		rm -rf $(VENV)
-		rm .install
+		rm -f .install
 
 lint: $(VENV) install
 		$(VENV)/bin/flake8 . --exclude=$(VENV)
