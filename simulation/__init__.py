@@ -1,3 +1,5 @@
+"""Drone routing simulation package."""
+
 from .simulation import Simulation
 
 

@@ -1,4 +1,4 @@
-# *This project has been created as part of the 42 curriculum by gnadais-.*
+*This project has been created as part of the 42 curriculum by gnadais-.*
 
 # Fly-in
 
@@ -42,8 +42,7 @@ A graphical interface allows users to explore simulations, inspect hubs, navigat
 ## Requirements
 
 * Python 3.10 (or newer)
-* pygame
-* webcolors
+* pygame-ce
 
 Install the dependencies with
 
@@ -66,6 +65,17 @@ make run
 ```
 
 The main menu allows the user to browse the available maps and launch any simulation.
+
+To run a specific map file directly:
+
+```bash
+python3 main.py path/to/map.txt
+```
+
+This prints the turn-by-turn output and the total number of turns to the
+terminal, then opens the viewer on that map. Parsing errors are reported with
+the line number and cause, and maps where no path connects the start hub to
+the end hub are reported as unsolvable.
 
 ---
 

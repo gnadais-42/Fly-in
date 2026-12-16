@@ -1,3 +1,5 @@
+"""Pygame interface: menus, map browser and simulation viewer."""
+
 import pygame
 from simulation import Simulation
 from simulation.drone import Drone
@@ -9,14 +11,46 @@ from parser import Parser
 import math
 
 
+def hub_color(name: str) -> pygame.Color:
+    """Return the pygame color for a hub color name.
+
+    Map files may use any single-word color, so names pygame does not
+    know fall back to gray.
+
+    Args:
+        name: The color name from the map file.
+
+    Returns:
+        The matching pygame color, or gray if the name is unknown.
+    """
+    try:
+        return pygame.Color(name)
+    except ValueError:
+        return pygame.Color("gray")
+
+
 class Button:
+    """A clickable rectangular button."""
+
     def __init__(self, rect: pygame.Rect, text: str,
                  font: pygame.font.Font) -> None:
+        """Create a button.
+
+        Args:
+            rect: Area of the widget on screen.
+            text: Label shown on the button.
+            font: Font used for the label.
+        """
         self.rect = rect
         self.text = text
         self.font = font
 
     def draw(self, screen: pygame.Surface) -> None:
+        """Draw the button, highlighted when hovered.
+
+        Args:
+            screen: Surface to draw on.
+        """
         if self.rect.collidepoint(pygame.mouse.get_pos()):
             color = (120, 170, 255)
         else:
@@ -29,16 +63,36 @@ class Button:
         screen.blit(text, text.get_rect(center=self.rect.center))
 
     def clicked(self, event: pygame.event.Event) -> bool:
+        """Tell whether an event is a left click on the button.
+
+        Args:
+            event: The pygame event to check.
+
+        Returns:
+            True if the button was clicked.
+        """
         return (event.type == pygame.MOUSEBUTTONDOWN
                 and event.button == 1
                 and self.rect.collidepoint(event.pos))
 
     def hovered(self, x: int, y: int) -> bool:
+        """Tell whether a point is over the button.
+
+        Args:
+            x: Mouse x in pixels.
+            y: Mouse y in pixels.
+
+        Returns:
+            True if the point is inside the button.
+        """
         return self.rect.collidepoint((x, y))
 
 
 class Application:
+    """The window, main loop and screen switching."""
+
     def __init__(self) -> None:
+        """Open the window. Maps are loaded when the browser first opens."""
         pygame.init()
         self.window = pygame.Window(
             "Fly-in",
@@ -52,19 +106,26 @@ class Application:
         self.state: MenuScreen | SimScreen | MapSelector = MenuScreen(self)
 
         self.simulations: dict[Path, Simulation] = {}
-        self._load_maps()
+        self._maps_loaded: bool = False
 
     def _load_maps(self) -> None:
+        """Parse every map under maps/ and keep the valid, solvable ones."""
         root = Path("maps")
 
         for path in root.rglob("*.txt"):
             parser = Parser()
             parser.parse_file(path)
             sim = parser.get_simulation()
-            if sim is not None:
-                self.simulations[path] = sim
+            if sim is None:
+                continue
+            if not sim.solvable:
+                print(f"Map {path} is unsolvable: no path connects "
+                      f"'{sim.map.start}' to '{sim.map.end}'")
+                continue
+            self.simulations[path] = sim
 
     def run(self) -> None:
+        """Run the main loop until the window is closed."""
         while True:
             dt = self.clock.tick(60) / 1000
             if self.state.handle_events() != 0:
@@ -74,9 +135,15 @@ class Application:
             self.window.flip()
 
     def go_to_menu(self) -> None:
+        """Show the main menu."""
         self.state = MenuScreen(self)
 
     def go_to_simulation(self, sim: Simulation) -> None:
+        """Show a simulation, planning it first if needed.
+
+        Args:
+            sim: The simulation to use.
+        """
         if not sim.prepared:
             sim.prepare_simulation()
         else:
@@ -84,11 +151,22 @@ class Application:
         self.state = SimScreen(sim, self.screen_w, self.screen_h, self)
 
     def go_to_maps(self) -> None:
+        """Show the map browser, loading the maps the first time."""
+        if not self._maps_loaded:
+            self._load_maps()
+            self._maps_loaded = True
         self.state = MapSelector(self)
 
 
 class MenuScreen:
+    """The main menu."""
+
     def __init__(self, app: Application) -> None:
+        """Create the main menu.
+
+        Args:
+            app: The running application.
+        """
         self.app = app
 
         self.title_font = pygame.font.SysFont(None, 90)
@@ -113,6 +191,11 @@ class MenuScreen:
         )
 
     def handle_events(self) -> int:
+        """Handle clicks on the menu.
+
+        Returns:
+            1 to quit, 0 otherwise.
+        """
         for event in pygame.event.get():
 
             if event.type == pygame.QUIT:
@@ -125,10 +208,19 @@ class MenuScreen:
         return 0
 
     def update(self, dt: float) -> None:
+        """Update the menu; it has no animation.
+
+        Args:
+            dt: Seconds since the last frame.
+        """
         pass
 
     def draw(self, screen: pygame.Surface) -> None:
+        """Draw the main menu.
 
+        Args:
+            screen: Surface to draw on.
+        """
         screen.fill("beige")
 
         title = self.title_font.render("Fly-in", True, "black")
@@ -146,7 +238,14 @@ class MenuScreen:
 
 
 class MapSelector:
+    """The map browser, with a preview of the hovered map."""
+
     def __init__(self, app: Application) -> None:
+        """Create the map browser.
+
+        Args:
+            app: The running application.
+        """
         self.app = app
         self.path = Path("maps")
         scroller_rect = pygame.Rect(app.screen_w * 2 / 3,
@@ -172,6 +271,11 @@ class MapSelector:
                              self.hub_radius)
 
     def handle_events(self) -> int:
+        """Handle scrolling, folder navigation and map selection.
+
+        Returns:
+            1 to quit, 0 otherwise.
+        """
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return 1
@@ -200,9 +304,19 @@ class MapSelector:
         return 0
 
     def update(self, dt: float) -> None:
+        """Update the browser; it has no animation.
+
+        Args:
+            dt: Seconds since the last frame.
+        """
         pass
 
     def draw(self, screen: pygame.Surface) -> None:
+        """Draw the browser and the map preview.
+
+        Args:
+            screen: Surface to draw on.
+        """
         screen.fill("beige")
         self.scroller.draw(screen)
         self.menu_button.draw(screen)
@@ -220,6 +334,12 @@ class MapSelector:
 
     def draw_preview(self, screen: pygame.Surface,
                      sim: Simulation | None) -> None:
+        """Draw a small preview of a map.
+
+        Args:
+            screen: Surface to draw on.
+            sim: The map's simulation, or None to draw nothing.
+        """
         if sim is None:
             return
         self.camera.fit_to_map(sim.map)
@@ -228,6 +348,12 @@ class MapSelector:
 
     def draw_connections(self, screen: pygame.Surface,
                          sim: Simulation) -> None:
+        """Draw the connections of the previewed map.
+
+        Args:
+            screen: Surface to draw on.
+            sim: The simulation to use.
+        """
         for connection in sim.map.get_connections():
             h1, h2 = connection.nodes
 
@@ -237,13 +363,19 @@ class MapSelector:
             pygame.draw.line(screen, "black", (x1, y1), (x2, y2), 5)
 
     def draw_hubs(self, screen: pygame.Surface, sim: Simulation) -> None:
+        """Draw the hubs of the previewed map.
+
+        Args:
+            screen: Surface to draw on.
+            sim: The simulation to use.
+        """
         for hub in sim.map.get_hubs():
             hub_surf = pygame.Surface(
                 (self.hub_radius * 2, self.hub_radius * 2), pygame.SRCALPHA)
             if hub.color == "rainbow":
                 self.draw_rainbow_circle(hub_surf)
             else:
-                pygame.draw.circle(hub_surf, hub.color,
+                pygame.draw.circle(hub_surf, hub_color(hub.color),
                                    (self.hub_radius, self.hub_radius),
                                    float(self.hub_radius))
             hub_x, hub_y = self.camera.world_to_screen(
@@ -252,6 +384,11 @@ class MapSelector:
             screen.blit(hub_surf, hub_rect)
 
     def draw_rainbow_circle(self, surface: pygame.Surface) -> None:
+        """Draw a hub with the special 'rainbow' color.
+
+        Args:
+            surface: Surface to draw on.
+        """
         colors = [
             "red",
             "orange",
@@ -277,8 +414,17 @@ class MapSelector:
 
 
 class ListBox:
+    """A scrollable list of folders and map files."""
+
     def __init__(self, path: Path, rect: pygame.Rect,
                  app: Application) -> None:
+        """Create the list for a folder.
+
+        Args:
+            path: Folder whose maps are listed.
+            rect: Area of the widget on screen.
+            app: The running application.
+        """
         self.app = app
         self.entries: list[Path] = []
         self.buttons: dict[Button, Path] = {}
@@ -301,6 +447,7 @@ class ListBox:
         self.reload()
 
     def reload(self) -> None:
+        """Read the current folder again and rebuild the entries."""
         self.entries = (
             sorted(
                 [p for p in self.path.iterdir() if p.is_dir()],
@@ -318,6 +465,11 @@ class ListBox:
         self.buttons.clear()
 
     def draw(self, screen: pygame.Surface) -> None:
+        """Draw the visible entries.
+
+        Args:
+            screen: Surface to draw on.
+        """
         x = self.rect.x + self.padding
         y = self.rect.y + self.padding
 
@@ -356,6 +508,11 @@ class ListBox:
                 button.draw(screen)
 
     def scroll(self, y: float) -> None:
+        """Scroll the list by one entry.
+
+        Args:
+            y: Mouse wheel direction; positive scrolls up.
+        """
         if y > 0 and self.scrolled > 0:
             self.scrolled -= 1
         elif y < 0 and self.scrolled < self.max_scrolls:
@@ -363,6 +520,14 @@ class ListBox:
         self.buttons.clear()
 
     def click(self, event: pygame.event.Event) -> Path | None:
+        """Return the entry that an event clicked.
+
+        Args:
+            event: The pygame event to check.
+
+        Returns:
+            The clicked path, or None.
+        """
         if self.path != self.root and self.back_button.clicked(event):
             return self.path.parent
 
@@ -374,8 +539,18 @@ class ListBox:
 
 
 class SimScreen:
+    """The simulation viewer."""
+
     def __init__(self, sim: Simulation, screen_w: int, screen_h: int,
                  app: Application) -> None:
+        """Create the viewer for a simulation.
+
+        Args:
+            sim: The simulation to use.
+            screen_w: Screen width in pixels.
+            screen_h: Screen height in pixels.
+            app: The running application.
+        """
         self.drone_spritesheet = pygame.image.load("drones/1/Idle.png")
         self.idle_frames = [self.drone_spritesheet.subsurface(
             i * 48, 0, 48, 48) for i in range(4)]
@@ -464,6 +639,11 @@ class SimScreen:
         self.controls_displayed: bool = False
 
     def handle_events(self) -> int:
+        """Handle the keyboard, mouse and pause menu.
+
+        Returns:
+            1 to quit, 0 otherwise.
+        """
         events = pygame.event.get()
 
         for event in events:
@@ -531,6 +711,11 @@ class SimScreen:
         return 0
 
     def draw(self, screen: pygame.Surface) -> None:
+        """Draw the map, the drones and the overlays.
+
+        Args:
+            screen: Surface to draw on.
+        """
         screen.fill("beige")
         self.draw_connections(screen)
         self.draw_hubs(screen)
@@ -557,6 +742,11 @@ class SimScreen:
         self.draw_turn_info(screen)
 
     def update(self, dt: float) -> None:
+        """Advance animations and autoplay.
+
+        Args:
+            dt: Seconds since the last frame.
+        """
         if self.menu_open:
             return
 
@@ -573,6 +763,11 @@ class SimScreen:
         self.frame += self.animation_speed
 
     def draw_connections(self, screen: pygame.Surface) -> None:
+        """Draw every connection.
+
+        Args:
+            screen: Surface to draw on.
+        """
         for connection in self.sim.map.get_connections():
             h1, h2 = connection.nodes
 
@@ -582,13 +777,18 @@ class SimScreen:
             pygame.draw.line(screen, "black", (x1, y1), (x2, y2), 5)
 
     def draw_hubs(self, screen: pygame.Surface) -> None:
+        """Draw every hub with its color and zone letter.
+
+        Args:
+            screen: Surface to draw on.
+        """
         for hub in self.sim.map.get_hubs():
             hub_surf = pygame.Surface(
                 (self.radius * 2, self.radius * 2), pygame.SRCALPHA)
             if hub.color == "rainbow":
                 self.draw_rainbow_circle(hub_surf)
             else:
-                pygame.draw.circle(hub_surf, hub.color,
+                pygame.draw.circle(hub_surf, hub_color(hub.color),
                                    (self.radius, self.radius),
                                    float(self.radius))
             hub_x, hub_y = self.camera.world_to_screen(
@@ -611,6 +811,11 @@ class SimScreen:
             screen.blit(text_surf, text_rect)
 
     def draw_rainbow_circle(self, surface: pygame.Surface) -> None:
+        """Draw a hub with the special 'rainbow' color.
+
+        Args:
+            surface: Surface to draw on.
+        """
         colors = [
             "red",
             "orange",
@@ -635,6 +840,11 @@ class SimScreen:
             )
 
     def draw_drones(self, screen: pygame.Surface) -> None:
+        """Draw every drone at its animated position.
+
+        Args:
+            screen: Surface to draw on.
+        """
         sprite: int = int(self.frame) % len(self.idle_frames)
         for drone in self.sim.drones:
             x, y = self.get_coordinates(drone)
@@ -644,6 +854,14 @@ class SimScreen:
             screen.blit(drone_surf, drone_rect)
 
     def get_coordinates(self, drone: Drone) -> tuple[float, float]:
+        """Compute a drone's position during the move animation.
+
+        Args:
+            drone: The drone to use.
+
+        Returns:
+            The drone's map coordinates for this frame.
+        """
         if self.animation_progress >= 1.0:
             return drone.location.coordinates
 
@@ -657,6 +875,16 @@ class SimScreen:
         return (x, y)
 
     def is_touching(self, x: int, y: int, hub: Hub) -> bool:
+        """Tell whether a screen point is over a hub.
+
+        Args:
+            x: Mouse x in pixels.
+            y: Mouse y in pixels.
+            hub: The hub to use.
+
+        Returns:
+            True if the point is inside the hub circle.
+        """
         x_hub, y_hub = hub.coordinates
         x_hub_screen, y_hub_screen = self.camera.world_to_screen(x_hub, y_hub)
 
@@ -666,6 +894,12 @@ class SimScreen:
         return x_squared + y_squared <= self.radius ** 2
 
     def draw_hub_info(self, hub: Hub, screen: pygame.Surface) -> None:
+        """Draw the hover panel for a hub.
+
+        Args:
+            hub: The hub to use.
+            screen: Surface to draw on.
+        """
         text_surfaces = [self.font.render(
             line, True, "white") for line in hub.info()]
         text_height = self.font.get_height()
@@ -685,12 +919,18 @@ class SimScreen:
             screen.blit(surf, (x + padding, y + padding + i * text_height))
 
     def prepare_animation(self) -> None:
+        """Remember drone positions before a turn change."""
         for drone in self.sim.drones:
             self.previous[drone] = drone.location.coordinates
 
         self.animation_progress = 0.0
 
     def draw_menu(self, screen: pygame.Surface) -> None:
+        """Draw the pause menu and the controls panel.
+
+        Args:
+            screen: Surface to draw on.
+        """
         overlay = pygame.Surface(
             (self.camera.screen_w, self.camera.screen_h), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 140))
@@ -730,6 +970,7 @@ class SimScreen:
                 screen.blit(right_text, right_rect)
 
     def change_control_panel(self) -> None:
+        """Move the pause menu when the controls panel opens or closes."""
         if self.controls_displayed:
             self.panel.x = int(self.camera.screen_w / 8)
         else:
@@ -743,6 +984,11 @@ class SimScreen:
         self.back_menu_button.rect.x = new_x
 
     def draw_turn_info(self, screen: pygame.Surface) -> None:
+        """Draw the current turn counter.
+
+        Args:
+            screen: Surface to draw on.
+        """
         text = f"Turn {self.sim.current_turn}/{self.sim.duration}"
 
         text_surf = self.font.render(text, True, "white")
@@ -763,7 +1009,16 @@ class SimScreen:
     def is_touching_connection(
             self, x: int, y: int, connection: Connection
     ) -> bool:
+        """Tell whether a screen point is over a connection.
 
+        Args:
+            x: Mouse x in pixels.
+            y: Mouse y in pixels.
+            connection: The connection to use.
+
+        Returns:
+            True if the point is within 10 pixels of the line.
+        """
         h1, h2 = connection.nodes
 
         x1, y1 = self.camera.world_to_screen(*h1.coordinates)
@@ -794,7 +1049,12 @@ class SimScreen:
             connection: Connection,
             screen: pygame.Surface
     ) -> None:
+        """Draw the hover panel for a connection.
 
+        Args:
+            connection: The connection to use.
+            screen: Surface to draw on.
+        """
         text_surfaces = [
             self.font.render(line, True, "white")
             for line in connection.info()
